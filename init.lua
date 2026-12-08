@@ -799,6 +799,11 @@ do
   --  Feel free to add/remove any LSPs that you want here. They will automatically be installed.
   --  See `:help lsp-config` for information about keys and how to configure
   ---@type table<string, vim.lsp.Config>
+  -- True if `name` is runnable from the project's node_modules/.bin or the global PATH.
+  local function ox_available(name, root)
+    return vim.fn.executable(vim.fs.joinpath(root, 'node_modules/.bin', name)) == 1 or vim.fn.executable(name) == 1
+  end
+
   local servers = {
     -- clangd = {},
     -- gopls = {},
@@ -838,6 +843,9 @@ do
       end,
     },
 
+    -- oxlint/oxfmt: only attach when the binary exists (project node_modules/.bin or global
+    -- PATH), so projects without them don't spam "Spawning language server ... failed".
+    -- (lspconfig's default cmd already prefers the project-local binary.)
     -- oxlint: diagnostics on save (run = 'onSave'). Manual fix-all via :LspOxlintFixAll.
     -- root_dir overridden to use .git or package.json as fallback, since oxlint
     -- is installed globally and may not be listed in package.json deps.
@@ -848,7 +856,7 @@ do
       root_dir = function(bufnr, on_dir)
         local fname = vim.api.nvim_buf_get_name(bufnr)
         local root = vim.fs.dirname(vim.fs.find({ '.oxlintrc.json', '.oxlintrc.jsonc', 'oxlint.config.ts', 'package.json', '.git' }, { path = fname, upward = true })[1])
-        if root then on_dir(root) end
+        if root and ox_available('oxlint', root) then on_dir(root) end
       end,
     },
 
@@ -867,7 +875,7 @@ do
       root_dir = function(bufnr, on_dir)
         local fname = vim.api.nvim_buf_get_name(bufnr)
         local root = vim.fs.dirname(vim.fs.find({ '.oxfmtrc.json', '.oxfmtrc.jsonc', 'oxfmt.config.ts', 'package.json', '.git' }, { path = fname, upward = true })[1])
-        if root then on_dir(root) end
+        if root and ox_available('oxfmt', root) then on_dir(root) end
       end,
     },
 
